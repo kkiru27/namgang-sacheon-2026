@@ -1,0 +1,38 @@
+{
+  "width": 1024,
+  "height": 1536,
+  "layers": [
+    {
+      "name": "ridge-far",
+      "file": "ridge-far.webp",
+      "x": 56,
+      "y": 860,
+      "w": 519,
+      "h": 97
+    },
+    {
+      "name": "ridge-near",
+      "file": "ridge-near.webp",
+      "x": 37,
+      "y": 854,
+      "w": 948,
+      "h": 117
+    },
+    {
+      "name": "lake",
+      "file": "lake.webp",
+      "x": 28,
+      "y": 995,
+      "w": 484,
+      "h": 169
+    },
+    {
+      "name": "dam",
+      "file": "dam.webp",
+      "x": 40,
+      "y": 950,
+      "w": 963,
+      "h": 229
+    }
+  ]
+}
