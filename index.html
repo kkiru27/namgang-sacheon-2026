@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700;800&family=Fraunces:opsz,wght,SOFT@9..144,400..700,0..100&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
 <style>
 /* 그림 규칙
    그림체: 1장면은 종이 위 먹붓 단면 그림 4층(bg2/phone, bg2/pc). 빈 종이는 투명. 배치는 실행할 때 각 폴더 layers.json에서 읽는다.
@@ -186,10 +188,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .large { font: var(--nw) clamp(3.2rem, 9vw, 8rem)/1.03 var(--num); font-variation-settings: var(--nv); font-variant-numeric: lining-nums; letter-spacing: var(--ns); white-space: nowrap; }
 #jinju .large { font-size: clamp(2.65rem, 5.9vw, 5.5rem); }
 .art { display: grid; width: calc(100% + 2 * var(--gut)); margin: -.1rem calc(-1 * var(--gut)); }
-/* scenes.svg의 먼 층과 가까운 층을 1216×768 투명 그림으로 렌더링해 따로 합성한다. */
-.art > img { grid-area: 1 / 1; display: block; width: 100%; height: auto; transform: translate3d(0, var(--shift, 0px), 0); will-change: transform; }
-.art-far { --shift: var(--far-shift, 0px); }
-.art-near { --shift: var(--near-shift, 0px); }
+/* scenes.svg를 사물 층(먼 산·도심·강·제방, 바다·갯벌·흙탕물·갈대, 물층·지층·시추관, 산줄기·구릉)으로 나눠 1216×768 투명 그림으로 렌더링해 겹친다.
+   필터 없는 먹선(다리·잔해·등고선·물길·치수선)만 SVG로 그린다. 기본은 완성된 모습이고, 스크립트가 스크롤 시작 상태를 정한다. */
+.art { position: relative; overflow: clip; }
+.art > img { grid-area: 1 / 1; display: block; width: 100%; height: auto; will-change: transform; }
+.art .river { transform-origin: 50% 70.8%; }
+/* 흙탕물: 넓은 틀이 오른쪽으로 밀려 오며 부드러운 번짐 가장자리를 끌고 가고, 그림은 반대로 움직여 제자리에 머문다(합성만, 다시 그리기 없음) */
+.plume { position: absolute; left: 0; top: 0; width: 230%; height: 100%; transform: translateX(-43.478%); will-change: transform; -webkit-mask-image: linear-gradient(97deg, #000 83%, rgba(0, 0, 0, .55) 90%, transparent 98%); mask-image: linear-gradient(97deg, #000 83%, rgba(0, 0, 0, .55) 90%, transparent 98%); }
+.plume > img { display: block; width: 43.478%; height: auto; transform: translateX(100%); will-change: transform; }
 .copy p + p { margin-top: .7rem; }
 .chapter p.small { color: var(--soft); font-size: .78rem; line-height: 1.55; margin-top: .8rem; }
 .ledger, .questions { margin: 0; padding: 1.25rem var(--gut) clamp(4rem, 10vh, 8rem); scroll-margin-top: calc(var(--top) + 48px); }
@@ -234,6 +240,8 @@ thead { border-bottom: 1px solid #73877c; }
   .mark { padding-inline: 7px; font-size: .73rem; }
   .glyph { right: 4px; width: 14px; }
   #jinju .large { font-size: clamp(2.25rem, 10.2vw, 4.8rem); }
+  /* 한 화면에 들어오면 헤더 아래에 고정되도록 위아래 여백을 줄인다 */
+  .landscape { padding-block: .9rem .75rem; }
 }
 @media (min-width: 760px) and (min-aspect-ratio: 9/10) {
   #b1 { top: calc(var(--top) + 12vh); max-width: 31rem; }
@@ -242,14 +250,64 @@ thead { border-bottom: 1px solid #73877c; }
   .landscape > header { grid-column: 1; grid-row: 1; align-self: end; }
   .copy { grid-column: 1; grid-row: 2; align-self: start; margin-top: 1.2rem; max-width: 41rem; }
   .art { --spill: min(8vw, 7rem); grid-column: 2; grid-row: 1 / 3; align-self: center; width: calc(100% + var(--spill) + var(--gut)); margin-inline: calc(-1 * var(--spill)) calc(-1 * var(--gut)); }
-  .art > img { mask-image: linear-gradient(90deg, transparent, #000 26%); }
+  /* 왼쪽 페이드는 움직이지 않는 틀에 한 번만 건다(층이 움직여도 경계가 흔들리지 않는다) */
+  .art { -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%); mask-image: linear-gradient(90deg, transparent, #000 26%); }
   .ledger { max-width: 78rem; grid-template-columns: 1.15fr 1fr; gap: clamp(2rem, 6vw, 6rem); padding-bottom: 5rem; }
   .question-flow { --reach: clamp(9rem, 27vw, 23rem); margin-top: 2.4rem; }
+  /* 결말이 핀으로 머무는 동안 한 화면을 채워, 끝자락에 아래 출처 지면 제목이 미리 끼어들지 않게 한다 */
+  .questions { min-height: calc(100svh - 44px); display: flex; flex-direction: column; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   #bg img { transition: none !important; }
-  .art > img { transform: none; will-change: auto; }
+  .art > img, .plume, .plume > img { will-change: auto; }
 }
+
+/* 3~6장면 먹선·붓 띠. 기본은 다 그려진 모습이고, 스크립트가 스크롤에 맞춰 처음부터 그린다(움직임 줄이기·글만 보기에서는 그대로). */
+.ratio, .stroke { display: block; height: auto; overflow: visible; }
+.ratio { width: min(100%, 27rem); margin-top: .55rem; }
+.ratio path, .art-ov path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.art-ov .hw { stroke-width: 1.5; stroke-dasharray: 1.5 4.5; opacity: .8; }
+.bridge path { stroke: #4b6460; stroke-width: 2.5; }
+.bridge .deck path { stroke-width: 2.2; opacity: .76; }
+.debris path { stroke: #695446; stroke-width: 3.1; }
+.debris .b { fill: #815c44; stroke: #815c44; stroke-width: 1.7; }
+.debris .c { stroke: #8a664c; stroke-width: 2.6; }
+.vale .contour path { stroke: #667e6f; stroke-opacity: .46; stroke-width: 1.8; }
+.ratio .axis { stroke: var(--ink); stroke-width: 1.2; opacity: .6; }
+.ratio .wash { stroke: var(--main); stroke-width: 15; opacity: .16; }
+.ratio .bar { stroke: var(--main); stroke-width: 7; opacity: .86; }
+.ratio .tick { stroke: var(--ink); stroke-width: 1.4; }
+.stroke { width: min(100%, 23rem); margin-top: .35rem; transform-origin: 0 50%; }
+.art-ov { position: relative; grid-area: 1 / 1; display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; }
+.depth path, .city-ov > path { stroke: var(--ink); stroke-width: 2.3; }
+.copy .led, .copy .sep { position: relative; }
+.copy .led::before { content: ""; position: absolute; left: -.85rem; top: -.35rem; bottom: -.35rem; width: 1px; background: #72817a; transform-origin: 50% 0; transform: scaleY(var(--ln, 1)); }
+@media (max-width: 759px), (max-aspect-ratio: 9/10) {
+  /* 좁은 화면: 먹선을 화면 끝 대신 왼쪽 여백선(--gut)에 맞추고 글을 그만큼 들인다 */
+  .copy .led { padding-left: .85rem; }
+  .copy .led::before { left: 0; }
+}
+.copy .sep::before { content: ""; position: absolute; left: 0; width: min(100%, 14rem); top: -.4rem; height: 1px; background: #72817a; transform-origin: 0 50%; transform: scaleX(var(--ln, 1)); }
+/* 비교판 막대: 방류는 5,387 = 칸 너비, 퇴적은 0~3.0m = 칸 너비. 두 시각의 값은 각자 칸에 따로 긋는다. */
+.discharges td, .sediments td { position: relative; padding-bottom: 1.25rem; }
+.discharges td { width: 30%; }
+.discharges td::after, .sediments td::after { content: ""; position: absolute; bottom: .5rem; height: .42rem; border-radius: .42rem; background: var(--c); opacity: var(--o); transform-origin: 0 50%; transform: scaleX(var(--b, 1)); }
+.discharges td::after { left: .55rem; width: calc((100% - 1.1rem) * var(--w)); }
+.discharges tr:nth-child(1) td:nth-child(2) { --c: #d4552b; --o: .82; --w: 1; }
+.discharges tr:nth-child(1) td:nth-child(3) { --c: #2449b5; --o: .82; --w: .11; }
+.discharges tr:nth-child(2) td:nth-child(2) { --c: #d4552b; --o: .42; --w: .603; }
+.discharges tr:nth-child(2) td:nth-child(3) { --c: #2449b5; --o: .4; --w: .149; }
+.sediments td { background: linear-gradient(rgba(34, 48, 47, .3), rgba(34, 48, 47, .3)) no-repeat .55rem calc(100% - .7rem) / calc(100% - .55rem) 1px; }
+.sediments td::after { left: calc(.55rem + (100% - .55rem) * var(--a)); width: calc((100% - .55rem) * var(--w)); }
+.sediments tr:nth-child(1) td { --c: #a8834a; --o: .78; --a: .7; --w: .233; }
+.sediments tr:nth-child(2) td { --c: #4d5a57; --o: .55; --a: .503; --w: .107; }
+/* 표 가로 먹선: 그릴 때만 테두리를 같은 색 선으로 바꿔 왼쪽부터 긋는다 */
+.inked tbody :is(th, td) { position: relative; border-bottom-color: transparent; }
+.inked tbody :is(th, td)::before { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--hair); transform-origin: 0 50%; transform: scaleX(clamp(0, calc(var(--ln, 1) * var(--n, 2) - var(--i, 0)), 1)); }
+.inked tr > :nth-child(2) { --i: 1; }
+.inked tr > :nth-child(3) { --i: 2; }
+.discharges { --n: 3; }
+.question-flow li::before { transform: translate(-50%, -50%) scale(var(--k, 1)); }
 
 </style>
 </head>
@@ -299,7 +357,7 @@ thead { border-bottom: 1px solid #73877c; }
       <p class="map-key"><b class="m">남강 본류 → 진주 도심 → 낙동강</b> / <b class="g">제수문 → 인공 굴착 구간 → 유수보 → 가화천 하류 → 사천만</b>. 제수문에서 하구까지 현재 국가하천 연장 <strong>10.4km</strong>.</p>
       <p class="small">가화천 하천기본계획 · 1929년 조선 하천 조사서(2010년 번역본) · K-water 남강댐 운영 고도화 연구.</p>
     </section>
-    <section class="beat" id="b3" data-w="4.62 4.86 5.88 6.35" aria-label="계획방류량">
+    <section class="beat" id="b3" data-w="4.62 4.86 6 6.38" aria-label="계획방류량">
       <p class="plan-title">보강 계획(200년 빈도) <strong><span class="m">본류 800㎥/s</span> · <span class="g">가화천 3,250㎥/s</span>.</strong></p>
       <p class="plan-share">가화천은 두 경로 계획방류량 합계의 <span class="share-value"><strong class="g">약 <span class="digits">80%</span></strong>다.</span></p>
       <p class="small">물길 굵기는 계획방류량 비율을 나타낸다. 실제 방류 비율은 홍수마다 다르다.</p>
@@ -311,12 +369,13 @@ thead { border-bottom: 1px solid #73877c; }
       <header>
         <h2 id="title-jinju">진주 홍수를 줄이는 설계</h2>
         <p class="measure"><b>본류 계획방류량 <span class="measure-value m"><span class="large">2,000 → 800</span>㎥/s</span></b> · 보강 전후 200년 빈도 계획 비교.</p>
+        <svg class="ratio" viewBox="0 0 400 28" aria-hidden="true" focusable="false"><path class="axis" d="M6 19V27M6 23H394M394 19V27"/><path class="wash" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset=".6" d="M12 10H388"/><path class="bar" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset=".6" d="M12 10H388"/><path class="tick" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M162.4 1V27"/></svg>
       </header>
-      <div class="art" aria-hidden="true"><img class="art-far" src="painted/city-far.webp" width="1216" height="768" alt=""><img class="art-near" src="painted/city-near.webp" width="1216" height="768" alt=""></div>
+      <div class="art" aria-hidden="true"><img class="sky" src="painted/city-sky.webp" width="1216" height="768" alt=""><img class="plain" src="painted/city-plain.webp" width="1216" height="768" alt=""><img class="river" src="painted/city-river.webp" width="1216" height="768" alt=""><img class="town" src="painted/city-town.webp" width="1216" height="768" alt=""><img class="levee" src="painted/city-levee.webp" width="1216" height="768" alt=""><svg class="art-ov city-ov" viewBox="0 0 760 480"><mask id="hw-reach" maskUnits="userSpaceOnUse" x="0" y="0" width="760" height="480"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" class="reach" stroke="#fff" stroke-width="8" d="M70 272Q160 262 232 257T372 241"/></mask><path class="hw" mask="url(#hw-reach)" d="M70 272Q160 262 232 257T372 241"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" class="drop" d="M243 256H257H250V322H243H257"/></svg></div>
       <div class="copy">
         <p>한국수자원공사 연구는 진주시 지역의 홍수 피해를 줄이기 위해 보강댐의 본류 계획방류량을 낮췄다고 설명한다. 같은 보강에서 사천만 방향 계획방류량도 <strong class="g">5,460 → 3,250㎥/s</strong>로 낮아졌다.</p>
-        <p><strong>진주 1925·1933·1936년</strong> / <strong>낙동강 유역 1934~1936년</strong>.</p>
-        <p>진주시는 본류 방류량을 늘리는 계획안에 반대했다. 진주시의회는 주민 안전이 보장되지 않는 증량에 반대하며 당시 방류 배분안 철회와 사업 재검토를 결의했다.</p>
+        <p class="led"><strong>진주 1925·1933·1936년</strong> / <strong>낙동강 유역 1934~1936년</strong>.</p>
+        <p class="led">진주시는 본류 방류량을 늘리는 계획안에 반대했다. 진주시의회는 주민 안전이 보장되지 않는 증량에 반대하며 당시 방류 배분안 철회와 사업 재검토를 결의했다.</p>
         <p class="small">K-water 운영 고도화 연구 인쇄 14~15쪽 · 한국민족문화대백과사전 · K-water 남강댐 연혁 · 진주시의회 2021년 행정사무감사·의정보고.</p>
       </div>
     </div>
@@ -327,11 +386,12 @@ thead { border-bottom: 1px solid #73877c; }
       <header>
         <h2 id="title-sacheon">사천만으로 쏟아진 부담</h2>
         <p class="measure"><b class="measure-value g"><span class="large">5,387</span>㎥/s</b> · 2020년 8월 8일 18시 가화천 방향 최대 방류.</p>
+        <svg class="stroke" viewBox="0 0 400 22" aria-hidden="true" focusable="false"><path d="M3 12C34 6.5 96 5.5 168 6.8S318 6 397 9.5C391 13.6 352 15.2 290 15.6S120 15.4 46 16.6 8 15.6 3 12Z" fill="#d4552b" fill-opacity=".78" stroke="#aa3c1b" stroke-opacity=".5" stroke-width="1"/></svg>
       </header>
-      <div class="art" aria-hidden="true"><img class="art-far" src="painted/bay-far.webp" width="1216" height="768" alt=""><img class="art-near" src="painted/bay-near.webp" width="1216" height="768" alt=""></div>
+      <div class="art" aria-hidden="true"><img class="far" src="painted/bay-far.webp" width="1216" height="768" alt=""><svg class="art-ov bridge" viewBox="0 0 760 480"><g class="deck"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M202 243q160-28 352-9"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M225 241l-3 20"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M266 236v21"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M316 228l2 29"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M369 223l1 31"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M424 223v29"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M473 225l1 22"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M522 228v20"/></g><g class="arch"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M317 228q24-49 52-4"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M371 224q24-52 51-2"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M316 209v20"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M423 207v17"/></g></svg><img class="shore" src="painted/bay-shore.webp" width="1216" height="768" alt=""><div class="plume"><img src="painted/bay-plume.webp" width="1216" height="768" alt=""></div><img class="reeds" src="painted/bay-reeds.webp" width="1216" height="768" alt=""><svg class="art-ov debris" viewBox="0 0 760 480"><path class="a" d="M98 343l33-7 12 4"/><path class="a" d="M156 331l15 4"/><path class="a" d="M212 339l28 4 8-4"/><path class="a" d="M267 341l12 5 20-4"/><path class="a" d="M337 363l21-4 12 3"/><path class="a" d="M397 351l11-4 17 2"/><path class="a" d="M471 347l16-7 9 1"/><path class="a" d="M533 323l24-7 7 1"/><path class="a" d="M584 297l21-4"/><path class="a" d="M192 384l34-2 16 7"/><path class="b" d="M181 334l7 5 6-4-5-3z"/><path class="b" d="M253 344l8 5 8-4-9-4z"/><path class="b" d="M448 347l9-7 8 1-1 7z"/><path class="b" d="M609 303l10-4 4 4-8 3z"/><path class="c" d="M151 321l10 5"/><path class="c" d="M322 329l9-2"/><path class="c" d="M457 329l14-4"/><path class="c" d="M228 364l11 3"/><path class="c" d="M546 338l12-3"/><path class="c" d="M372 381l24 4"/><path class="c" d="M482 375l31-7"/></svg></div>
       <div class="copy">
         <p>2020년 8월 호우 때 가화천 주변에서 침수가 기록됐다. <b>사천시의회</b>는 2025년 7월 17~21일 가화천으로 <strong class="nw">약 7억t</strong>이 방류됐다고 발표했다. 사천 앞바다에 해양쓰레기가 밀려왔고, 삼천포 어업인들은 한국수자원공사에 대책을 요구했다. 사천시의회는 해양쓰레기 처리 대책 건의안을 채택했다.</p>
-        <p>2013년 7월 방류 때 사천대교 인근에서 표층 염분 변화가 관측됐다. 국립수산과학원은 낮은 염분이 오래 이어지면 바지락 폐사가 일어날 수 있다고 보고했다.</p>
+        <p class="sep">2013년 7월 방류 때 사천대교 인근에서 표층 염분 변화가 관측됐다. 국립수산과학원은 낮은 염분이 오래 이어지면 바지락 폐사가 일어날 수 있다고 보고했다.</p>
         <p class="small">가화천 하천기본계획 표 2.2-21·현장조사 · 사천시의회 발표 및 본회의 기록 · K-water 연구원 현장관측 · 국립수산과학원 바지락 조사.</p>
       </div>
     </div>
@@ -340,10 +400,10 @@ thead { border-bottom: 1px solid #73877c; }
   <section class="chapter" id="compensation" aria-labelledby="title-compensation">
     <div class="landscape">
       <header><h2 id="title-compensation">보상의 벽과 숫자의 구분</h2></header>
-      <div class="art" aria-hidden="true"><img class="art-far" src="painted/sediment-far.webp" width="1216" height="768" alt=""><img class="art-near" src="painted/sediment-near.webp" width="1216" height="768" alt=""></div>
+      <div class="art" aria-hidden="true"><img class="water" src="painted/sediment-water.webp" width="1216" height="768" alt=""><img class="upper" src="painted/sediment-strata-top.webp" width="1216" height="768" alt=""><img class="lower" src="painted/sediment-strata-base.webp" width="1216" height="768" alt=""><img class="tube" src="painted/sediment-tube-left.webp" width="1216" height="768" alt=""><img class="tube" src="painted/sediment-tube-right.webp" width="1216" height="768" alt=""><img class="core" src="painted/sediment-core-left.webp" width="1216" height="768" alt=""><img class="core" src="painted/sediment-core-right.webp" width="1216" height="768" alt=""><svg class="art-ov depth" viewBox="0 0 1216 768"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M362 428H382H372V562H362H382"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M898 410H918H908V497H898H918"/></svg></div>
       <div class="copy">
         <p>대법원 판결에 따르면 1969년 무렵 건설부는 담수 유입으로 예상된 피해에 대해 사천만 어업권자에게 보상했다. 경남도는 1973년 남강댐 방류지역에 신규 어업면허를 내줄 때 보상·배상을 청구하지 않겠다는 공정증서를 요구했다.</p>
-        <p><strong>2014년 5월 29일 · 대법원 2011다57692</strong>. 일부 원고는 보강공사 실시계획 고시 당시 이미 어업면허권자였다. 대법원은 최초 댐 보상 이후 취득한 권리의 범위와 보강 후 사천만 설계방류량이 줄었다는 점 등을 고려해 이 보강공사 사건의 상고를 기각했다.</p>
+        <p class="led"><strong>2014년 5월 29일 · 대법원 2011다57692</strong>. 일부 원고는 보강공사 실시계획 고시 당시 이미 어업면허권자였다. 대법원은 최초 댐 보상 이후 취득한 권리의 범위와 보강 후 사천만 설계방류량이 줄었다는 점 등을 고려해 이 보강공사 사건의 상고를 기각했다.</p>
       </div>
     </div>
     <div class="ledger" id="comparison">
@@ -373,7 +433,7 @@ thead { border-bottom: 1px solid #73877c; }
   <section class="chapter resolution" id="solutions" aria-labelledby="title-solutions">
     <div class="landscape">
       <header><h2 id="title-solutions">누가, 어떻게 바로잡을 것인가</h2></header>
-      <div class="art" aria-hidden="true"><img class="art-far" src="painted/meeting-far.webp" width="1216" height="768" alt=""><img class="art-near" src="painted/meeting-near.webp" width="1216" height="768" alt=""></div>
+      <div class="art" aria-hidden="true"><img class="ridge" src="painted/meeting-ridge.webp" width="1216" height="768" alt=""><img class="hills" src="painted/meeting-hills.webp" width="1216" height="768" alt=""><svg class="art-ov vale" viewBox="0 0 760 480"><mask id="stream-reach" maskUnits="userSpaceOnUse" x="0" y="0" width="760" height="480"><path class="reach" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" stroke="#fff" stroke-width="56" d="M854 96C735 117 722 187 629 214S446 190 389 244 427 329 365 358 169 359 110 430"/></mask><image class="stream" href="painted/meeting-water.webp" width="760" height="480" mask="url(#stream-reach)"/></svg><svg class="art-ov vale" viewBox="0 0 760 480"><linearGradient id="vale-fade-g" gradientUnits="userSpaceOnUse" x1="0" y1="296" x2="0" y2="388"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="vale-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="760" height="480"><rect width="760" height="480" fill="url(#vale-fade-g)"/></mask><g mask="url(#vale-fade)"><g class="contour"><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M76 277q79-63 149-76t110 8"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M91 292q116-79 216-70"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M100 309q93-61 163-60"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M131 325q72-50 144-54"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M153 334q70-42 134-40"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M472 153q74-62 146-50"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M489 158q59-50 125-45"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M431 271q46 41 113 50t101 29"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M423 290q53 41 116 48t112 31"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M412 306q55 40 127 50t79 30"/><path pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="0" d="M395 324q76 53 168 53"/></g></g></svg></div>
       <div class="copy">
         <table class="solutions-table"><caption class="sr">해법 현황</caption>
         <thead><tr><th scope="col">해법</th><th scope="col">확인 단계</th></tr></thead>
@@ -404,15 +464,21 @@ thead { border-bottom: 1px solid #73877c; }
             <linearGradient id="channel-land">
               <stop stop-color="#adb6a0" stop-opacity="0"/><stop offset=".38" stop-color="#adb6a0" stop-opacity=".36"/><stop offset="1" stop-color="#adb6a0" stop-opacity="0"/>
             </linearGradient>
-            <path id="question-branches" class="channel" d="M75 43C108 67 126 44 164 48S211 50 256 50M43 122C76 167 116 134 153 145S205 150 256 150M77 208C110 218 120 239 160 247S212 250 256 250"/>
+            <path id="branch-1" class="channel" d="M75 43C108 67 126 44 164 48S211 50 256 50"/>
+            <path id="branch-2" class="channel" d="M43 122C76 167 116 134 153 145S205 150 256 150"/>
+            <path id="branch-3" class="channel" d="M77 208C110 218 120 239 160 247S212 250 256 250"/>
             <path id="question-current" class="channel" d="M42-14C40 12 83 12 75 43S24 89 43 122 89 169 77 208"/>
           </defs>
           <path d="M-28 78Q24 78 34 39T84 12q53 20 101 11l33 65q-46 11-63 45t14 71q39 30 42 76-88 16-136-18T-19 220Z" fill="url(#channel-land)"/>
           <path d="M2 106q26-13 33-31m87-8q36-10 72-5M13 161q17-33 21-36m49 32q39-2 66 7M88 220q31 4 57 21M0 236q27-3 41-15" fill="none" stroke="#879b89" stroke-opacity=".38" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
           <use href="#question-current" stroke="url(#channel-current)" stroke-width="16" opacity=".26"/>
           <use href="#question-current" stroke="url(#channel-current)" stroke-width="7"/>
-          <use href="#question-branches" stroke="url(#channel-wash)" stroke-width="12"/>
-          <use href="#question-branches" stroke="#4e716e" stroke-width="2"/>
+          <use href="#branch-1" stroke="url(#channel-wash)" stroke-width="12"/>
+          <use href="#branch-1" stroke="#4e716e" stroke-width="2"/>
+          <use href="#branch-2" stroke="url(#channel-wash)" stroke-width="12"/>
+          <use href="#branch-2" stroke="#4e716e" stroke-width="2"/>
+          <use href="#branch-3" stroke="url(#channel-wash)" stroke-width="12"/>
+          <use href="#branch-3" stroke="#4e716e" stroke-width="2"/>
         </svg>
         <ol>
           <li><p><strong>기후에너지환경부·낙동강홍수통제소·한국수자원공사</strong> — 하류 안전을 언제 검증하고 어떤 피해 예방 대책을 시행할 것인가?</p></li>
@@ -484,7 +550,9 @@ function el(tag, attrs = {}) { const e = document.createElementNS('http://www.w3
 const navBtns = [...document.querySelectorAll('.top nav button')];
 let goTo = null;
 const plain = e => { root.classList.add('plain'); if (e) console.warn(e); };
-navBtns.forEach(b => b.addEventListener('click', () => root.classList.contains('plain') || !goTo || !b.hasAttribute('data-go') ? document.getElementById(b.dataset.sec).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }) : goTo(+b.dataset.go)));
+// 3~6장면은 핀이 막 시작된 빈 자리 대신, 제목·숫자·본문이 다 읽히는 자리(window.__settle)로 간다.
+const toSec = id => { const y = root.classList.contains('plain') ? null : window.__settle?.(id); typeof y === 'number' ? scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' }) : document.getElementById(id).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); };
+navBtns.forEach(b => b.addEventListener('click', () => root.classList.contains('plain') || !goTo || !b.hasAttribute('data-go') ? toSec(b.dataset.sec) : goTo(+b.dataset.go)));
 $('#again').addEventListener('click', () => root.classList.contains('plain') || !goTo ? scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }) : goTo(0));
 // 수채 붓 띠: 중심선을 따라 굵기가 조금씩 흔들리고, 가장자리에 물감이 고이며, 끝은 붓처럼 가늘어진다(둥근 관 모양이 아니다)
 function brush(g, Q, wf, hexc, a = 0, b = 1, seed = 1, alpha = .8) {
@@ -750,11 +818,11 @@ function label(at, html, cls, w, dx = 0, dy = 0) {
   mtBox.append(e);
   labels.push({ e, at, w, dx, dy });
 }
-const allMap = [3.78, 3.99, 5.84, 6.23];
+const allMap = [3.78, 3.99, 6.02, 6.36];
 const dAng = Math.atan2(MAIN[4][1] - MAIN[0][1], MAIN[4][0] - MAIN[0][0]) * 180 / Math.PI + 90;
 const BAY = pointAt(GAHWA, 1);
-label(toPx(P.label_jinyangho), '<span>진양호</span>', 'wa c', [3.24, 3.52, 5.84, 6.23], -3);
-label(toPx(P.poi_dam), `<svg viewBox="-12 -12 24 24"><path transform="rotate(${dAng.toFixed(1)})" d="M-8 0H8M-8 -3.5V3.5M8 -3.5V3.5"/></svg><span>남강댐</span>`, 'c up', [3.27, 3.54, 5.84, 6.23]);
+label(toPx(P.label_jinyangho), '<span>진양호</span>', 'wa c', [3.24, 3.52, 6.02, 6.36], -3);
+label(toPx(P.poi_dam), `<svg viewBox="-12 -12 24 24"><path transform="rotate(${dAng.toFixed(1)})" d="M-8 0H8M-8 -3.5V3.5M8 -3.5V3.5"/></svg><span>남강댐</span>`, 'c up', [3.27, 3.54, 6.02, 6.36]);
 label(toPx(P.poi_gate), '<svg viewBox="-12 -12 24 24"><path d="M-6.5 5V-4.5H6.5V5M-2.2 -4.5V5M2.2 -4.5V5"/></svg><span>제수문</span>', 'l', allMap);
 label(toPx(P.poi_jinju), '<i class="dt"></i><span>진주 도심</span>', 'c up', allMap);
 label(pointAt(MAIN, 1), '<span>낙동강</span>', 'bl', allMap);
@@ -826,14 +894,16 @@ function mapFrame() {
 const flow = $('#flow'), fg = flow.getContext('2d');
 let frameMap;
 function drawMap(s) {
-  const opacity = win(s, [2.98, 3.56, 5.79, 6.39]);
+  const opacity = win(s, [2.98, 3.56, 6.02, 6.4]);
   mapEl.style.visibility = mtBox.style.visibility = flow.style.visibility = opacity ? 'visible' : 'hidden';
   if (!opacity) return;
   const arrival = 1 - E((s - 3.08) / .66);
   const { k, x, y } = frameMap;
   const [px, py] = toPx(P.label_jinyangho), [lx, ly] = BG?.s ? lakeC() : [vw / 2, vh / 2];
   const scale = mix(k, k * 1.24, arrival);
-  const tx = mix(x, lx - px * scale, arrival), ty = mix(y, ly - py * scale, arrival);
+  // 2장면 끝: 지도는 진주 장면 종이가 올라와 덮을 때까지 남았다가 남강 본류 쪽(동북)으로 살짝 미끄러지며 풀린다(빈 종이 공백 없이)
+  const drift = E((s - 5.95) / .45);
+  const tx = mix(x, lx - px * scale, arrival) + drift * Math.min(vw * .04, 48), ty = mix(y, ly - py * scale, arrival) - drift * Math.min(vh * .03, 26);
   const point = ([a, b]) => [tx + a * scale, ty + b * scale];
   mapIn.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${scale})`;
   mapIn.style.opacity = opacity;
@@ -866,10 +936,11 @@ function drawMap(s) {
 }
 
 const track = $('.track'), stage = $('.stage'), top = $('.top'), ul = $('.top nav .ul'), ctx = $('#ctx'), cue = $('#cue'), foot = $('.foot');
-const glyph = $('.glyph'), chapters = [...document.querySelectorAll('.chapter')], artEls = [...document.querySelectorAll('.art')], end = $('#end');
+const glyph = $('.glyph'), chapters = [...document.querySelectorAll('.chapter')], end = $('#end');
 const beats = [...track.querySelectorAll('.beat')].map(e => ({ e, w: e.dataset.w.split(' ').map(Number) }));
 const TOTAL = 6.4;
-const limit = () => track.offsetHeight - innerHeight * .5;
+// 2장면은 진주 장면 종이가 화면 위쪽(12%)까지 올라올 때 끝난다. 그 사이 지도와 #b3는 진주 종이 위로 남았다가 풀린다(빈 종이 공백 없이).
+const limit = () => track.offsetHeight - innerHeight * .12;
 let target = 0, cur = 0, lastT = 0, last = -1, lastY = -1, chapter = -1;
 function size() {
   vw = innerWidth; vh = innerHeight;
@@ -905,14 +976,7 @@ function edge() {
   // 휴대폰에서는 3~6장면 글이 화면 오른쪽 끝까지 오므로 진행 표시를 거둔다(위치는 상단 내비가 알려 준다).
   glyph.style.opacity = phone ? foot.style.opacity : '';
   $('#progress').setAttribute('stroke-dashoffset', 1 - clamp(scrollY / Math.max(1, end.offsetTop - vh * .5)));
-  if (reduce || lastY === scrollY) return;
-  artEls.forEach(e => {
-    const r = e.getBoundingClientRect();
-    if (r.top >= vh || r.bottom <= 0) return;
-    const travel = clamp((r.top + r.height / 2 - vh / 2) / vh, -.65, .65);
-    e.style.setProperty('--far-shift', -46 * travel + 'px');
-    e.style.setProperty('--near-shift', 18 * travel + 'px');
-  });
+  // 3~6장면 그림 사물은 GSAP ScrollTrigger가 움직인다. 스크립트를 못 받으면 완성된 그림 그대로 둔다.
 }
 function readScroll() {
   target = TOTAL * clamp(scrollY / Math.max(1, limit()));
@@ -948,6 +1012,184 @@ window.__toScroll = s => s / TOTAL * limit();
 window.__jump = s => { scrollTo(0, window.__toScroll(s)); readScroll(); cur = target; last = -1; };
 goTo = s => scrollTo({ top: window.__toScroll(s), behavior: reduce ? 'auto' : 'smooth' });
 })();
+</script>
+<script>
+// 3~6장면: GSAP ScrollTrigger로 그림 속 사물을 스크롤에 1:1로 움직인다(1·2장면 엔진은 위 스크립트가 그대로 맡는다).
+// 제방이 솟고 남강 수위가 내려앉고, 사천대교가 그어지고 흙탕물이 번지고, 시추관 두 개가 박히고, 등고선과 물길이 그려진다.
+// CSS 기본은 모두 완성된 모습이다. 시작 상태는 움직임을 허용하고 글만 보기(.plain)가 아닐 때 여기서만 정한다.
+// 본문과 표는 처음부터 또렷하다. 결말 질문 세 개만 가지가 닿기 전에 옅게 예고한다. 물결·유속 같은 반복 움직임은 없다.
+document.addEventListener('DOMContentLoaded', () => {
+  const { gsap, ScrollTrigger } = window;
+  if (!gsap || !ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true });
+  const root = document.documentElement, HEAD = 44, ROOM = 48;
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const settle = {};
+  let mm = null;
+  // 그림 좌표(scenes.svg 세로 480) → 그림 높이에 대한 %. 화면 폭이 달라도 그림과 같은 비율로 움직인다.
+  const Y = u => u / 4.8;
+  // 먹선이 시작하는 x(그림 좌표): 왼쪽에서 오른쪽으로 차례를 정할 때 쓴다
+  const x0 = p => +p.getAttribute('d').match(/M([\d.]+)/)[1];
+
+  // 핀은 화면에 다 들어올 때만 건다(PC는 헤더 아래, 휴대폰은 높이 ≤ 화면 - 48px). 넘치거나 핀 길이가 없으면 고정 없이 흐르며 스크럽한다.
+  function scene(trigger, pc, [pcEnd, phoneEnd], build, p) {
+    const end = pc ? pcEnd : phoneEnd;
+    const pin = !!end && trigger.offsetHeight <= innerHeight - (pc ? HEAD - 2 : ROOM);
+    const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: pin
+      ? { trigger, start: `top ${HEAD}px`, end: '+=' + end, pin: true, scrub: .5, anticipatePin: 1, invalidateOnRefresh: true }
+      : { trigger, start: 'top 86%', end: 'bottom 60%', scrub: .5, invalidateOnRefresh: true } });
+    build(tl, pin);
+    tl.set({}, {}, 1);
+    const st = tl.scrollTrigger;
+    // 내비가 데려갈 자리: 핀이면 다 펼쳐진 진행도, 흐름이면 제목이 헤더 아래 오는 자리를 넘지 않게
+    settle[trigger.closest('.chapter').id] ??= () => pin ? st.start + (st.end - st.start) * p
+      : Math.min(st.start + (st.end - st.start) * p, trigger.getBoundingClientRect().top + scrollY - HEAD);
+    return st;
+  }
+  // pathLength=1 선이라 값이 0~1이다. CSS px 값은 GSAP가 정수로 반올림하므로 속성으로 움직인다.
+  const draw = (tl, el, from, to, at, d, ease = 'power1.inOut') => tl.fromTo(el, { attr: { 'stroke-dashoffset': from } }, { attr: { 'stroke-dashoffset': to }, duration: d, ease }, at);
+  // 아래에서 솟아오르는 사물: 진입하자마자 움직이기 시작해 천천히 자리 잡는다
+  const rise = (tl, el, from, at, d, to = 0, ease = 'power2.out') => tl.fromTo(el, { yPercent: Y(from) }, { yPercent: Y(to), duration: d, ease }, at);
+  const line = (tl, el, at, d) => tl.fromTo(el, { '--ln': 0 }, { '--ln': 1, duration: d, ease: 'power1.inOut' }, at);
+
+  function setup(ctx) {
+    const { pc, ok } = ctx.conditions;
+    if (!ok || root.classList.contains('plain')) return;
+
+    // 3장면 진주: 도심과 제방이 솟아 도심 앞을 막아 서고, 제방 턱까지 차올랐던 남강이 아래로 내려앉는다.
+    // 강은 도심 뒤에 있어 가장 높이 차올라도 아파트 벽을 덮지 않는다. 처음 수위 자리에 점선이 남고, 내려간 낙차를 세로 치수선이 짚는다. 2,000 → 800 막대도 같은 구간에 줄어든다.
+    const J = $('#jinju .landscape');
+    scene(J, pc, ['95%', '80%'], tl => {
+      tl.fromTo($('.sky', J), { yPercent: 0, scale: 1.04 }, { yPercent: Y(-16), scale: 1, duration: 1 }, 0);
+      rise(tl, $('.town', J), 54, 0, .38);
+      rise(tl, $('.levee', J), 60, 0, .38);
+      tl.fromTo($('.river', J), { yPercent: Y(-35), scaleY: 1.4 }, { yPercent: Y(12), scaleY: .86, duration: .5, ease: 'power1.inOut' }, .18);
+      draw(tl, $('.reach', J), 1, 0, .16, .2, 'power1.out');
+      draw(tl, $('.drop', J), 1, 0, .18, .5);
+      draw(tl, $$('.ratio .wash, .ratio .bar', J), 0, .6, .18, .5);
+      draw(tl, $('.ratio .tick', J), 1, 0, .6, .08, 'power2.out');
+      $$('.copy .led', J).forEach((p, i) => line(tl, p, .55 + i * .1, .15));
+    }, .9);
+
+    // 4장면 사천만: 맑은 청록 만 위로 사천대교가 왼쪽부터 그어지고, 흙탕물이 상류 쪽에서 번져 만을 덮고,
+    // 갯벌 둑과 갈대가 올라선 뒤 잔해가 왼쪽부터 차례로 갯벌에 얹힌다.
+    const S = $('#sacheon .landscape');
+    scene(S, pc, ['100%', '85%'], tl => {
+      const far = $('.far', S);
+      tl.fromTo(far, { scale: 1.05, yPercent: Y(8) }, { scale: 1, yPercent: 0, duration: .15, ease: 'power2.out' }, 0);
+      tl.to(far, { yPercent: Y(-8), duration: .85 }, .15);
+      const [deck, ...piers] = $$('.deck path', S), at = x => .06 + (x - 202) / 352 * .28;
+      draw(tl, deck, 1, 0, .06, .28, 'none');
+      piers.forEach(p => draw(tl, p, 1, 0, at(x0(p)), .05, 'power2.out'));
+      $$('.arch path', S).forEach(p => draw(tl, p, 1, 0, at(x0(p)), .07));
+      const plume = $('.plume', S);
+      tl.fromTo(plume, { x: 0, xPercent: -100 }, { x: 0, xPercent: -43.478, duration: .44, ease: 'power1.inOut' }, .22);
+      tl.fromTo(plume.firstElementChild, { x: 0, xPercent: 230 }, { x: 0, xPercent: 100, duration: .44, ease: 'power1.inOut' }, .22);
+      tl.fromTo($('.stroke', S), { scaleX: 0 }, { scaleX: 1, duration: .36, ease: 'power2.out' }, .22);
+      rise(tl, $('.shore', S), 52, .28, .4);
+      rise(tl, $('.reeds', S), 70, .28, .4);
+      $$('.debris path', S).forEach(p => tl.fromTo(p, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: .06, ease: 'power2.out' }, .52 + (x0(p) - 98) / 511 * .26));
+      line(tl, $('.copy .sep', S), .58, .2);
+    }, .88);
+
+    // 5장면 위: 물층은 물러나고 두 지층이 층차로 올라서며, 투명 시추관이 바닷물 위에서 퇴적층 속으로 차례로 박힌다.
+    // 왼쪽 관은 깊게, 오른쪽 관은 조금 얕게. 관이 닿으면 옆 깊이 치수선이 위에서 아래로 그어진다.
+    const C = $('#compensation .landscape');
+    scene(C, pc, ['95%', '80%'], tl => {
+      tl.fromTo($('.water', C), { yPercent: Y(17) }, { yPercent: Y(-20), duration: 1 }, 0);
+      rise(tl, $('.upper', C), 28, 0, .32);
+      rise(tl, $('.lower', C), 47, 0, .32);
+      const [tL, tR] = $$('.tube', C), [cL, cR] = $$('.core', C), [bL, bR] = $$('.depth path', C);
+      // 빈 유리관이 내려오고, 지층에 꽂히기 시작할 때 관 속 퇴적 눈금과 흙 띠가 드러난다(관과 같은 높이로 함께 움직인다)
+      const plunge = (el, core, from, at, d) => {
+        tl.fromTo([el, core], { yPercent: Y(from) }, { yPercent: 0, duration: d, ease: 'power2.in' }, at);
+        tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: d * .2 }, at);
+        tl.fromTo(core, { opacity: 0 }, { opacity: 1, duration: d * .3, ease: 'power1.in' }, at + d * .7);
+      };
+      plunge(tL, cL, -100, .14, .38);
+      plunge(tR, cR, -92, .32, .34);
+      draw(tl, bL, 1, 0, .48, .16);
+      draw(tl, bR, 1, 0, .62, .16);
+      line(tl, $('.copy .led', C), .55, .23);
+    }, .86);
+
+    // 5장면 아래 비교판: 표 먹선을 긋고, 같은 축척 막대를 한 칸씩 따로 긋는다(두 시각의 값은 합치지 않는다).
+    // 표가 화면 가운데에 닿으면 다 그려져 있다.
+    const tables = $$('.discharges, .sediments');
+    tables.forEach(t => t.classList.add('inked'));
+    const D = $$('.discharges tbody tr'), Sd = $$('.sediments tbody tr'), bar = (tl, td, at, d) => tl.fromTo(td, { '--b': 0 }, { '--b': 1, duration: d, ease: 'power2.out' }, at);
+    const led = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '#comparison', start: 'top 88%', end: 'center 50%', scrub: .5, invalidateOnRefresh: true } });
+    line(led, D[0], 0, .18);
+    bar(led, D[0].cells[1], .06, .28); bar(led, D[0].cells[2], .38, .12);
+    line(led, D[1], .3, .18);
+    bar(led, D[1].cells[1], .52, .2); bar(led, D[1].cells[2], .74, .1);
+    line(led, Sd[0], .16, .2);
+    bar(led, Sd[0].cells[1], .36, .22);
+    line(led, Sd[1], .44, .2);
+    bar(led, Sd[1].cells[1], .64, .2);
+    led.set({}, {}, 1);
+
+    // 6장면 위: 먼 산줄기는 물러나고 구릉이 올라서며, 등고선이 차례로 그려진 뒤
+    // 오른쪽 위 산마루에서 왼쪽 아래(결말 쪽)로 수채 물길이 붓 경로 마스크를 따라 한 획으로 드러난다. 해법 표 가로 먹선이 그 호흡에 맞춰 기입된다.
+    const R = $('#solutions .landscape'), table = $('.solutions-table', R);
+    table.classList.add('inked');
+    scene(R, pc, ['105%', null], (tl, pin) => {
+      tl.fromTo($('.ridge', R), { yPercent: Y(15), scale: 1.04 }, { yPercent: Y(-20), scale: 1, duration: 1 }, 0);
+      rise(tl, $('.hills', R), 40, 0, .5, -6.7);
+      $$('.contour path', R).forEach((p, i) => draw(tl, p, 1, 0, .08 + i * .024, .1));
+      draw(tl, $('.reach', R), 1, 0, .18, .62, 'sine.inOut');
+      // 핀 없이 흐를 때(휴대폰)는 내비 착지 자리(제목이 헤더 아래, 진행도 약 0.6)에 앞서 다섯 줄을 다 긋는다
+      $$('tbody tr', table).forEach((tr, i) => pin ? line(tl, tr, .2 + i * .12, .1) : line(tl, tr, .1 + i * .08, .08));
+    }, .86);
+
+    // 6장면 결말: 줄기가 한 매듭씩 내려가며 세 가지를 차례로 내고, 매듭에 닿는 순간 질문이 또렷해진다
+    const Q = $('#questions'), svg = $('.question-flow > svg', Q), cur = $('#question-current', svg);
+    // 선 굵기가 화면 기준(non-scaling-stroke)이라 점선 길이도 화면 px로 잰다(pathLength로는 가로로 늘어난 그림과 어긋난다)
+    const len = d => {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'path'); t.setAttribute('d', d); svg.append(t);
+      const m = t.getCTM(), L = t.getTotalLength(); let sum = 0, a = null;
+      for (let i = 0; i <= 96; i++) { const p = t.getPointAtLength(L * i / 96), q = [m.a * p.x + m.c * p.y, m.b * p.x + m.d * p.y]; if (a) sum += Math.hypot(q[0] - a[0], q[1] - a[1]); a = q; }
+      svg.removeChild(t); return sum + 2;
+    };
+    const D0 = cur.getAttribute('d'), stem = $$('use[href="#question-current"]', svg), lis = $$('.question-flow li', Q);
+    const br = [1, 2, 3].map(i => ({ u: $$(`use[href="#branch-${i}"]`, svg), d: $(`#branch-${i}`, svg).getAttribute('d') }));
+    // 길이는 처음 한 번과 refresh 직전(refreshInit)에만 재고, 트윈의 함수 값은 이 값을 읽기만 한다
+    const Lc = {};
+    const measure = () => { Lc.stem = len(D0); Lc.c1 = Lc.stem - len('M42-14C40 12 83 12 75 43'); Lc.c2 = Lc.stem - len('M42-14C40 12 83 12 75 43S24 89 43 122'); Lc.br = br.map(b => len(b.d)); };
+    measure();
+    ScrollTrigger.addEventListener('refreshInit', measure);
+    const SL = () => Lc.stem, cut = [SL, () => Lc.c1, () => Lc.c2, () => 0];
+    // 줄기는 세 번 나눠 그리므로 뒤 구간이 시작 상태를 미리 칠하지 않게 한다(immediateRender: false)
+    const ink = (tl, el, L, from, to, at, d, ease, first) => tl.fromTo(el, { attr: { 'stroke-dasharray': () => `${L()} ${L()}`, 'stroke-dashoffset': from } }, { attr: { 'stroke-dasharray': () => `${L()} ${L()}`, 'stroke-dashoffset': to }, duration: d, ease, immediateRender: first }, at);
+    scene(Q, pc, ['110%', '95%'], tl => {
+      tl.fromTo($$(':scope > path', svg), { opacity: 0 }, { opacity: 1, duration: .14, ease: 'sine.inOut' }, 0);
+      // 세 갈래와 세 질문은 0.82에 다 맺히고, 끝까지 완성된 화면으로 머문다
+      [.14, .36, .58].forEach((at, i) => {
+        const BL = () => Lc.br[i];
+        ink(tl, stem, SL, cut[i], cut[i + 1], at, .09, 'sine.inOut', !i);
+        ink(tl, br[i].u, BL, BL, () => 0, at + .09, .08, 'sine.out', true);
+        tl.fromTo(lis[i], { '--k': 0 }, { '--k': 1, duration: .03, ease: 'back.out(2)' }, at + .16);
+        tl.fromTo($('p', lis[i]), { opacity: .28, x: -10 }, { opacity: 1, x: 0, duration: .08, ease: 'power2.out' }, at + .16);
+      });
+    }, .9);
+
+    window.__settle = id => settle[id]?.();
+    return () => { ScrollTrigger.removeEventListener('refreshInit', measure); $$('.inked').forEach(t => t.classList.remove('inked')); delete window.__settle; for (const k in settle) delete settle[k]; };
+  }
+
+  // 핀을 걸지 말지는 장면 높이로 정하므로 글꼴이 자리 잡은 뒤(늦어도 3초) 장면을 만든다
+  const fonts = Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 3000))]);
+  fonts.then(() => {
+    if (root.classList.contains('plain')) return;
+    mm = gsap.matchMedia();
+    mm.add({ pc: '(min-width: 760px) and (min-aspect-ratio: 9/10)', phone: '(max-width: 759px), (max-aspect-ratio: 9/10)', ok: '(prefers-reduced-motion: no-preference)' }, setup);
+    // 그림이 디코드된 뒤 핀 길이를 다시 잰다
+    Promise.all($$('.chapter img').map(i => i.decode().catch(() => {}))).then(() => ScrollTrigger.refresh());
+  });
+  // 그림을 못 그려 글만 보기로 바뀌면 핀과 시작 상태를 모두 되돌린다
+  new MutationObserver(() => { if (mm && root.classList.contains('plain')) { mm.revert(); mm = null; } }).observe(root, { attributes: true, attributeFilter: ['class'] });
+});
 </script>
 </body>
 </html>
